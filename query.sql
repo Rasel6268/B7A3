@@ -44,12 +44,16 @@ CREATE TABLE Matches (
 -- 3. CREATE BOOKINGS TABLE
 -- =========================================================================
 CREATE TABLE Bookings (
-    booking_id TYPE,
-    user_id TYPE,
-    match_id TYPE,
-    seat_number TYPE,
-    payment_status TYPE,
-    total_cost TYPE,
+    booking_id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL,
+    match_id INT NOT NULL,
+    seat_number VARCHAR(20) NOT NULL,
+    payment_status VARCHAR(20) CHECK(payment_status IN ("Pending", "Confirmed", "Cancelled", "Refunded")),
+    total_cost DECIMAL(10,2) CHECK (total_cost >= 0), NOT NULL,
+    FOREIGN KEY (user_id)
+        REFERENCES Users(user_id),
+    FOREIGN KEY (match_id)
+        REFERENCES Matches(match_id)
     
     -- Write your constraint to make 'booking_id' the Primary Key
     -- Write your Foreign Key constraint linking 'user_id' to the Users table
@@ -87,3 +91,62 @@ INSERT INTO Bookings (booking_id, user_id, match_id, seat_number, payment_status
 (503, 2, 101, 'A-13', 'Confirmed', 150.00),
 (504, 2, 101, NULL, NULL, 150.00),
 (505, 3, 102, 'C-20', 'Pending', 120.00);
+
+--Query 1: Retrieve all upcoming football matches belonging to the 'Champions League' where the match status is 'Available'.
+SELECT match_id,fixture,base_ticket_price 
+FROM Matches
+WHERE tournament_category = "Champions League"
+AND match_status = "Available"
+--Query 2: Search for all users whose full names start with 'Tanvir' or contain the phrase 'Haque' (case-insensitive).
+SELECT user_id, full_name, email
+FROM Users
+WHERE full_name ILIKE 'Tanvir%'
+   OR full_name ILIKE '%Haque%';
+--Query 3: Retrieve all booking records where the payment status is missing (NULL), replacing the empty result with 'Action Required'.
+SELECT booking_id,user_id,match_id,
+COALESCE(payment_status, 'Action Required') AS systematic_status 
+FROM Matches 
+WHERE payment_status = IS NULL
+
+--Query 4: Retrieve match booking details along with the User's full name and the scheduled Match fixture teams.
+SELECT 
+Bookings.booking_id,
+Users.full_name,
+Matches.fixture,
+Bookings.total_cost
+FROM Bookings
+INNER JOIN Users
+ON Bookings.user_id = Users.user_id
+INNER JOIN Matches
+ON Bookings.match_id = Matches.match_id;
+
+
+--Query 5: Display a comprehensive list of all users and their booking IDs, ensuring that fans who have never bought a ticket are still listed.
+SELECT 
+Users.user_id,
+Users.full_name,
+Bookings.booking_id
+FROM Users
+LEFT JOIN Bookings
+ON Users.user_id = Bookings.user_id
+
+--Query 6: Find all ticket bookings where the total cost is strictly higher than the average cost of all ticket bookings.
+SELECT 
+booking_id,
+match_id,
+total_cost
+FROM bookings 
+WHERE
+ total_cost > (
+    SELECT AVG(total_cost)
+    FROM Bookings
+)
+
+--Query 7: Retrieve the top 2 most expensive matches sorted by base ticket price, skipping the absolute highest premium match.
+SELECT 
+match_id,
+fixture,
+base_ticket_price
+FROM Matches
+ORDER BY base_ticket_price DESC
+LIMIT 2 OFFSET 1;
